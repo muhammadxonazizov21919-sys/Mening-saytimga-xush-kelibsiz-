@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Identifikatsiya</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
+<style>
+body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Roboto', sans-serif;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(135deg, #ff6a00, #ee0979);
+    overflow: hidden;
+}
+.container {
+    background-color: rgba(255,255,255,0.95);
+    padding: 30px 25px;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    text-align: center;
+    width: 420px;
+}
+h1 {
+    font-size: 28px;
+    margin-bottom: 20px;
+    color: #333;
+}
+#videoElement {
+    width: 100%;
+    border-radius: 15px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+}
+#status {
+    margin-top: 15px;
+    font-size: 18px;
+    font-weight: 600;
+}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Yuzingizni tanib bo‘lish</h1>
+<video id="videoElement" autoplay muted></video>
+<div id="status">Kameraga qarab ko‘zlaringizni pirpirating...</div>
+</div>
+
+<script>
+const video = document.getElementById('videoElement');
+const status = document.getElementById('status');
+
+async function startVideo() {
+    await faceapi.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/');
+    await faceapi.nets.faceLandmark68TinyNet.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/');
+
+    navigator.mediaDevices.getUserMedia({ video: {} })
+        .then(stream => video.srcObject = stream)
+        .catch(err => console.error("Kamera ishlamayapti:", err));
+}
+
+video.addEventListener('play', () => {
+    const canvas = faceapi.createCanvasFromMedia(video);
+    document.querySelector('.container').append(canvas);
+    const displaySize = { width: video.width, height: video.height };
+    faceapi.matchDimensions(canvas, displaySize);
+
+    let success = false;
+
+    setInterval(async () => {
+        const detections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions())
+            .withFaceLandmarks(true);
+
+        canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+        const resizedDetections = faceapi.resizeResults(detections, displaySize);
+        faceapi.draw.drawDetections(canvas, resizedDetections);
+        faceapi.draw.drawFaceLandmarks(canvas, resizedDetections);
+
+        if(detections.length > 0){
+            // Oddiy pirpirash simulyatsiyasi: landmarklar harakatini aniqlash
+            const leftEye = detections[0].landmarks.getLeftEye();
+            const rightEye = detections[0].landmarks.getRightEye();
+
+            // Juda oddiy: ko'zlar vertikal o'zgarishi > 1.5 px bo‘lsa pirpirash deb hisoblaymiz
+            const leftEyeHeight = Math.abs(leftEye[1].y - leftEye[5].y);
+            const rightEyeHeight = Math.abs(rightEye[1].y - rightEye[5].y);
+
+            if(leftEyeHeight > 1.5 && rightEyeHeight > 1.5){
+                success = true;
+                status.textContent = "Muvaffaqiyatli identifikatsiya! Keyingi sahifaga o‘tilmoqda...";
+                setTimeout(()=>{window.location.href="fourth.html";}, 2000);
+            }
+        } else {
+            status.textContent = "Yuzingizni aniqlay olmadik yoki soxta rasm.";
+        }
+    }, 300);
+});
+
+startVideo();
+</script>
+</body>
+</html>
